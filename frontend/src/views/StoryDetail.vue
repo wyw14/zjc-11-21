@@ -94,6 +94,29 @@
           </div>
         </section>
 
+        <section class="invite-section card">
+          <h2 class="section-title">📢 邀请接龙</h2>
+          <div class="invite-desc">
+            复制下方邀请文案，分享给朋友一起来接龙吧！
+          </div>
+          <div class="invite-textarea-wrap">
+            <textarea
+              ref="inviteTextRef"
+              :value="inviteText"
+              readonly
+              rows="5"
+              class="invite-textarea"
+            ></textarea>
+          </div>
+          <button
+            class="btn-secondary"
+            :disabled="copying"
+            @click="copyInviteText"
+          >
+            {{ copySuccess ? '✓ 已复制' : copying ? '复制中...' : '📋 复制邀请文案' }}
+          </button>
+        </section>
+
         <section v-if="!story.locked" class="write-section card">
           <h2 class="section-title">✏️ 参与续写</h2>
           <div class="form-group">
@@ -170,6 +193,9 @@ const submitting = ref(false)
 const submitError = ref('')
 const form = ref({ author: '', content: '' })
 const chatListRef = ref(null)
+const inviteTextRef = ref(null)
+const copying = ref(false)
+const copySuccess = ref(false)
 
 const progressPct = computed(() => {
   if (!story.value) return 0
@@ -183,6 +209,23 @@ const progressPct = computed(() => {
 const remainingChars = computed(() => {
   if (!story.value) return 0
   return Math.max(0, story.value.maxChars - story.value.totalChars)
+})
+
+const remainingParticipants = computed(() => {
+  if (!story.value) return 0
+  return Math.max(0, story.value.maxParticipants - story.value.participantCount)
+})
+
+const inviteText = computed(() => {
+  if (!story.value) return ''
+  const url = window.location.href
+  const status = story.value.locked ? '已完结' : '接龙中'
+  return `📖 《${story.value.title}》\n` +
+    `状态：${status}\n` +
+    `剩余人数：${remainingParticipants.value} 人\n` +
+    `剩余字数：${remainingChars.value} 字\n` +
+    `快来一起接龙吧！\n` +
+    `${url}`
 })
 
 const maxAllowedChars = computed(() => Math.max(1, remainingChars.value))
@@ -246,6 +289,31 @@ function scrollToBottom() {
 
 function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+async function copyInviteText() {
+  if (copying.value || !inviteTextRef.value) return
+  copying.value = true
+  copySuccess.value = false
+  try {
+    const text = inviteText.value
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const textarea = inviteTextRef.value
+      textarea.select()
+      document.execCommand('copy')
+      textarea.blur()
+    }
+    copySuccess.value = true
+    setTimeout(() => {
+      copySuccess.value = false
+    }, 2000)
+  } catch (e) {
+    console.error('复制失败:', e)
+  } finally {
+    copying.value = false
+  }
 }
 
 watch(() => route.params.id, loadStory)
@@ -471,6 +539,39 @@ onMounted(loadStory)
 .char-count {
   font-size: 11px;
   color: var(--text-light);
+}
+
+.invite-section {
+  margin-bottom: 20px;
+}
+
+.invite-desc {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.invite-textarea-wrap {
+  margin-bottom: 12px;
+}
+
+.invite-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.8;
+  resize: vertical;
+  font-family: inherit;
+  cursor: default;
+}
+
+.invite-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
 }
 
 .write-section {
